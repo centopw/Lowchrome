@@ -101,14 +101,11 @@ Save this as `screen.jsonl` and run `npx lowchrome --from-ir screen.jsonl`. Repl
 
 ## Use as a skill
 
-[The skill](skills/lowchrome/SKILL.md) tells an agent when to run lowchrome and how to fix what it finds. After installing, link it into your agent's skills folder. For Claude Code, in one project:
+[The skill](skills/lowchrome/SKILL.md) tells an agent when to run lowchrome and how to fix what it finds. Add it to Claude Code, Codex, Cursor and other agents:
 
 ```sh
-mkdir -p .claude/skills
-ln -s ../../node_modules/lowchrome/skills/lowchrome .claude/skills/lowchrome
+npx skills add centopw/Lowchrome
 ```
-
-Link it rather than copying it, because the skill finds the linter through that link.
 
 ## Paste into AGENTS.md
 

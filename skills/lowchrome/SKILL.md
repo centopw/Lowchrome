@@ -10,11 +10,12 @@ leaked literals, competing buttons, near-miss alignment, flat hierarchy, too muc
 
 ## Run
 
-Use the project's own copy when `npx --no-install lowchrome --version` works. Otherwise run the copy this skill belongs to, with this skill's folder in place of `SKILL_DIR`:
-
 ```sh
-node "$(realpath SKILL_DIR)/../../bin/lowchrome.js" src --url http://localhost:3000/the-page
+npx --yes lowchrome src --url http://localhost:3000/the-page
 ```
+
+This uses the project's own copy if it has one, and otherwise fetches it from npm. It needs Node.js 20 or later and Google Chrome;
+without Chrome, run `npx playwright-core install chromium` once.
 
 - Always pass `--url` for each affected screen: a URL or an HTML file, repeatable. Without it only source is checked, and
   most faults show only when rendered. For Storybook use `--storybook http://localhost:6006`.
