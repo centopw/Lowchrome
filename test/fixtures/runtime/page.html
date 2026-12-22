@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Runtime fixture</title>
+  <style>
+    html, body { margin: 0; font: 16px/24px Arial, sans-serif; color: black; background: white; }
+    main { min-height: 1200px; }
+    .layout { display: flex; align-items: baseline; gap: 12px; }
+    .control {
+      width: 175px;
+      height: 64px;
+      font: 700 18px/24px Arial, sans-serif;
+      background: black;
+      color: white;
+      border-style: solid solid solid none;
+      border-width: 2px 4px 3px 8px;
+      border-color: red transparent blue red;
+      border-radius: 4px 12px 8px 6px;
+      box-shadow: 0 0 2px transparent, 0 0 4px rgb(20, 30, 40);
+      backdrop-filter: blur(3px);
+      padding: 5px 6px 7px 8px;
+      position: relative;
+      cursor: pointer;
+      animation: jitter 1s infinite;
+      transition: all 1s;
+    }
+    @keyframes jitter { to { transform: translateX(40px); } }
+    .control:hover { text-decoration: underline; }
+    :is(.hover-choice:hover, .always) { color: blue; }
+    .parent-hover:hover > .hover-child { font-weight: bold; }
+    .disabled-hover:hover { border-color: blue; }
+    @media (min-width: 768px) {
+      .desktop-hover:hover { color: blue; }
+    }
+    .gradient {
+      background-image: linear-gradient(red, blue);
+      background-clip: text;
+    }
+    .image-background { background-image: linear-gradient(white, gray); }
+    .opaque-background { background: white; }
+    .alpha-background { background-color: rgb(0 0 0 / 50%); }
+    .visibility { visibility: hidden; }
+    .visibility b { visibility: visible; }
+    .sr-only { position: absolute; width: 1px; height: 1px; clip: rect(0, 0, 0, 0); overflow: hidden; }
+    .zero { width: 0; height: 0; }
+    .float { position: absolute; left: 26px; top: 1050px; width: 180px; height: 80px; border-radius: 50%; }
+    .late { display: block; }
+    dialog { margin: 24px auto; }
+  </style>
+</head>
+<body>
+  <header class="banner">Banner</header>
+  <nav class="navigation"><a href="#jump">Jump</a></nav>
+  <main class="main">
+    <h1 class="heading"> A short <span>heading</span> here </h1>
+    <div class="layout">
+      <button class="control  primary" disabled aria-pressed="true" data-source="src/Explicit.jsx:11:5">
+        Save <strong>changes</strong>
+      </button>
+      <button class="very-long">0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789</button>
+    </div>
+    <label class="label"> Email <input class="email" type="email"> </label>
+    <div class="custom-tab" role="tab" aria-selected="true" tabindex="0">Details</div>
+    <div class="tabindex" tabindex="0">Focusable</div>
+    <div class="negative-tabindex" tabindex="-1">Script focus only</div>
+    <a class="no-href">Placeholder</a>
+    <a class="current" href="#jump" aria-current="page">Here</a>
+    <input class="checked" type="checkbox" checked aria-label="Show details">
+    <select class="select" aria-label="Display"><option>Compact</option></select>
+    <dialog class="modal" aria-modal="true">Settings</dialog>
+    <div class="gradient">Decorative gradient</div>
+    <div class="image-background"><span class="over-image">Unknown backdrop</span><span class="opaque-background">Opaque</span></div>
+    <div class="alpha-background">Translucent background</div>
+    <div class="hover-choice">Choice</div><div class="always">Unconditional</div>
+    <div class="parent-hover"><span class="hover-child">Styled on hover</span></div>
+    <div class="desktop-hover">Desktop hover</div>
+    <div class="svelte4">Svelte 4</div><div class="svelte5">Svelte 5</div>
+    <div class="react">React</div><div class="outside">Outside</div>
+    <div class="only">Unique match</div><div class="tie">Identical</div><div class="narrow">Exact text</div>
+    <div class="none">A different title</div><div class="strict   class">Different class spacing</div>
+    <div class="mode">Pending</div>
+    <div class="visibility"><b class="visible-child">Visible child</b></div>
+    <div class="zero"></div>
+    <div style="display: none"><span class="not-displayed">Invisible</span></div>
+    <div style="opacity: 0"><span class="not-opaque">Invisible</span></div>
+    <div class="sr-only">Screen reader only</div>
+    <svg class="illustration" width="50" height="20"><rect class="svg-internal" width="50" height="20"></rect></svg>
+    <template><p class="template-child">Unrendered</p></template>
+    <div class="float" id="jump">Below the fold</div>
+  </main>
+  <footer class="footer">Footer</footer>
+  <script>
+    document.querySelector('.control').__svelte_meta = { loc: { file: 'Ignore.svelte', line: 0, column: 0, char: 0 } };
+    document.querySelector('.svelte4').__svelte_meta = {
+      loc: { file: 'src/Svelte4.svelte', line: 2, column: 4, char: 38 }
+    };
+    Object.defineProperty(document.querySelector('.svelte5'), '__svelte_meta', {
+      value: { loc: { file: 'src/Svelte5.svelte', line: 3, column: 4 }, component: null, parent: null }
+    });
+    document.querySelector('.svelte5').__reactFiber$fixture = {
+      _debugSource: { fileName: 'Ignore.jsx', lineNumber: 1, columnNumber: 1 }
+    };
+    Object.defineProperty(document.querySelector('.react'), '__reactFiber$fixture', {
+      value: { _debugSource: { fileName: 'src/React.jsx', lineNumber: 4, columnNumber: 2 } }
+    });
+    document.querySelector('.outside').__svelte_meta = {
+      loc: { file: '/outside-of-lowchrome/Outside.svelte', line: 1, column: 0 }
+    };
+    window.addEventListener('load', () => {
+      const motion = getComputedStyle(document.querySelector('.control'));
+      document.querySelector('.mode').textContent = [
+        matchMedia('(prefers-reduced-motion: reduce)').matches,
+        navigator.maxTouchPoints > 0,
+        motion.animationName,
+        motion.transitionDuration
+      ].join('/');
+      document.querySelector('dialog').showModal();
+      if (location.search === '?late') {
+        fetch('/late').then(response => response.text()).then(text => {
+          const loaded = document.createElement('div');
+          loaded.className = 'late';
+          loaded.textContent = text;
+          document.body.append(loaded);
+        });
+      }
+      if (location.search === '?scroll') window.scrollTo(0, 650);
+    });
+  </script>
+</body>
+</html>

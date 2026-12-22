@@ -1,0 +1,29 @@
+{
+  "name": "lowchrome",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A linter for sloppy UI: high signal, low chrome. Strict tokens, clear hierarchy.",
+  "type": "module",
+  "bin": {
+    "lowchrome": "bin/lowchrome.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "docs",
+    "skills"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test 'test/*.test.js'"
+  },
+  "dependencies": {
+    "playwright-core": "^1.66.1",
+    "tree-sitter-css": "^0.25.0",
+    "tree-sitter-html": "^0.23.2",
+    "tree-sitter-typescript": "^0.23.2",
+    "web-tree-sitter": "^0.27.3"
+  }
+}

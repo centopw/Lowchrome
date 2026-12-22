@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dispatch overview · Northline</title>
+  <style>
+    :root {
+      --paper: #f8f7f3;
+      --ink: #142c27;
+      --muted: #4e6059;
+      --line: #c5cdc5;
+      --accent: #214c3a;
+      --action-text: #fff;
+      --attention: #9a401f;
+      --radius: 6px;
+      --gap: 24px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--paper);
+      color: var(--ink);
+      font: 1rem/1.5 system-ui, sans-serif;
+    }
+    .frame { width: min(100% - 2 * var(--gap), 1080px); margin-inline: auto; }
+    .masthead { border-bottom: 1px solid var(--line); }
+    .masthead .frame {
+      min-height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand { margin: 0; font-weight: 700; }
+    .brand::before {
+      content: "";
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      margin-inline-end: 8px;
+      background: var(--accent);
+      transform: rotate(45deg);
+    }
+    .updated, .intro p, .metrics dt, th, caption, .window { color: var(--muted); }
+    .updated { margin: 0; font-size: .875rem; }
+    main { padding-block: 56px; }
+    .heading {
+      display: flex;
+      justify-content: space-between;
+      align-items: end;
+      flex-wrap: wrap;
+      gap: var(--gap);
+    }
+    h1, h2 { margin: 0; font-family: Georgia, serif; font-weight: 400; line-height: 1.08; }
+    h1 { font-size: 3rem; }
+    h2 { font-size: 1.75rem; }
+    .intro p { margin: 10px 0 0; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .action {
+      display: inline-flex;
+      min-height: 44px;
+      min-width: 44px;
+      padding-inline: 14px;
+      align-items: center;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      color: var(--accent);
+      font-size: .875rem;
+      font-weight: 650;
+      text-decoration: none;
+    }
+    .action:hover { text-decoration: underline; }
+    .action.primary {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: var(--action-text);
+    }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      margin: 34px 0 40px;
+      border-block: 1px solid var(--line);
+    }
+    .metric { display: flex; flex-direction: column; padding-block: 16px; }
+    .metric + .metric { border-inline-start: 1px solid var(--line); padding-inline-start: var(--gap); }
+    dt { font-size: .875rem; }
+    dd {
+      order: -1;
+      margin: 0;
+      font: 1.75rem/1.15 Georgia, serif;
+      font-variant-numeric: tabular-nums;
+    }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    caption { text-align: left; padding-bottom: 16px; }
+    th, td { text-align: left; padding: 12px 12px 12px 0; border-bottom: 1px solid var(--line); }
+    thead th { font-size: .875rem; font-weight: 650; }
+    tbody th { color: var(--ink); font-weight: 650; white-space: nowrap; }
+    tr > :last-child { padding-inline-end: 0; }
+    .window, .status { white-space: nowrap; }
+    .status::before {
+      content: "";
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      margin-inline-end: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      vertical-align: 2px;
+    }
+    .status.attention { color: var(--attention); }
+    .status.attention::before { background: var(--attention); }
+
+    @media (max-width: 640px) {
+      :root { --gap: 16px; }
+      main { padding-block: 34px; }
+      h1 { font-size: 2.25rem; }
+      .metrics { margin-block: 24px 28px; }
+      th, td { padding-inline-end: 8px; }
+      td { font-size: .875rem; }
+      .status::before { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="masthead">
+    <div class="frame">
+      <p class="brand">Northline</p>
+      <p class="updated">Updated <time datetime="2026-12-22T09:40">09:40</time></p>
+    </div>
+  </header>
+  <main class="frame">
+    <div class="heading">
+      <div class="intro">
+        <h1>Dispatch overview</h1>
+        <p>West region · <time datetime="2026-12-22">22 December 2026</time></p>
+      </div>
+      <div class="actions">
+        <a class="action primary" download="northline-shipments.csv" href="data:text/csv;charset=utf-8,Shipment,Route,Window,Status%0ANL-1042,Oakland%20to%20Reno,10:30,On%20time%0ANL-1047,Fresno%20to%20Bakersfield,11:15,At%20risk%0ANL-1051,Salinas%20to%20San%20Jose,12:00,On%20time">Export CSV</a>
+        <a class="action secondary" href="#shipments">Shipment log</a>
+      </div>
+    </div>
+    <div class="dashboard">
+      <dl class="metrics">
+        <div class="metric"><dt>Scheduled</dt><dd>24</dd></div>
+        <div class="metric"><dt>On time</dt><dd>21</dd></div>
+        <div class="metric"><dt>At risk</dt><dd>3</dd></div>
+      </dl>
+      <section class="shipments" aria-labelledby="shipments">
+        <h2 id="shipments">Upcoming shipments</h2>
+        <table>
+          <caption>Next three departures from the West region.</caption>
+          <thead>
+            <tr><th scope="col">Shipment</th><th scope="col">Route</th><th scope="col">Window</th><th scope="col">Status</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">NL-1042</th><td>Oakland → Reno</td><td class="window"><time datetime="10:30">10:30</time></td><td class="status">On time</td></tr>
+            <tr><th scope="row">NL-1047</th><td>Fresno → Bakersfield</td><td class="window"><time datetime="11:15">11:15</time></td><td class="status attention">At risk</td></tr>
+            <tr><th scope="row">NL-1051</th><td>Salinas → San Jose</td><td class="window"><time datetime="12:00">12:00</time></td><td class="status">On time</td></tr>
+          </tbody>
+        </table>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

@@ -1,0 +1,6 @@
+#abc { --brand: #bad; color: var(--brand, #ace); outline: theme(colors.blue, #bee); }
+.icon { fill: url(#abc); color: #ff8080; background: linear-gradient(#fed, var(--end, #deaf)); }
+.named { border: 1px solid rebeccapurple; content: "#ace"; font-family: red; }
+.box { @apply min-h-[17px] aria-[checked=true]:p-[6px]; }
+@property --tone { syntax: "<color>"; inherits: true; initial-value: #bad; }
+.excluded { @apply /* p-[77px] */ p-4; background-image: paint(red); }
