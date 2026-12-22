@@ -4,17 +4,10 @@ High signal, low chrome. Use a small set of design tokens and give the most impo
 
 ## Install
 
-Lowchrome is private and unpublished. With Node.js 20 or later, run these commands in the checkout.
+With Node.js 20 or later:
 
 ```sh
-npm install
-npm pack
-```
-
-Copy `lowchrome-0.1.0.tgz` into the target project and install it there.
-
-```sh
-npm install -D ./lowchrome-0.1.0.tgz
+npm install -D lowchrome
 ```
 
 Rendering requires Google Chrome or Playwright's Chromium. Lowchrome tries Chrome first. To install Chromium, run `npx playwright-core install chromium`.
@@ -108,11 +101,14 @@ Save this as `screen.jsonl` and run `npx lowchrome --from-ir screen.jsonl`. Repl
 
 ## Use as a skill
 
-[The skill](skills/lowchrome/SKILL.md) tells an agent when to run lowchrome and how to fix what it finds. From the checkout, link it into your agent's skills folder. Link it rather than copying it, because the skill finds the linter through that link.
+[The skill](skills/lowchrome/SKILL.md) tells an agent when to run lowchrome and how to fix what it finds. After installing, link it into your agent's skills folder. For Claude Code, in one project:
 
 ```sh
-ln -s "$PWD/skills/lowchrome" ~/.claude/skills/lowchrome
+mkdir -p .claude/skills
+ln -s ../../node_modules/lowchrome/skills/lowchrome .claude/skills/lowchrome
 ```
+
+Link it rather than copying it, because the skill finds the linter through that link.
 
 ## Paste into AGENTS.md
 

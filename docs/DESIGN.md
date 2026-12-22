@@ -33,7 +33,7 @@ Studied: `deterministic-machines/deslop-please` 0.3.0 (commit a2945f2), a Rust l
 
 - **Name** `lowchrome`: package, binary and `.lowchrome.allow`.
 - Plain ESM JavaScript, Node >= 20, no build step. `node:test` for tests. No new dependencies beyond package.json.
-- `private: true`: not published to npm. MIT licence.
+- Published on npm as `lowchrome`. MIT licence.
 - `playwright-core` drives installed Chrome first, then Playwright's own Chromium. We never download a browser.
 - More than 4 radii on one screen is a finding.
 - Component prop surfaces are left out: that is component API design, not something a rendered page shows.

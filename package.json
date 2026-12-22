@@ -1,9 +1,20 @@
 {
   "name": "lowchrome",
   "version": "0.1.0",
-  "private": true,
   "description": "A linter for sloppy UI: high signal, low chrome. Strict tokens, clear hierarchy.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/centopw/Lowchrome.git"
+  },
+  "keywords": [
+    "ui",
+    "lint",
+    "design",
+    "css",
+    "tailwind",
+    "ai-agents"
+  ],
   "type": "module",
   "bin": {
     "lowchrome": "bin/lowchrome.js"
