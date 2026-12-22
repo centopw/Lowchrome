@@ -133,3 +133,7 @@ Check the rendered result and rerun lowchrome. Do not silence findings with
 - An empty Storybook is an error. An IR replay can only report fixed source entries for files represented by style records.
 
 The design was inspired by deslop-please. The projects share no code. [deslop-please](https://github.com/deterministic-machines/deslop-please)
+
+## License
+
+[MIT](LICENSE)
