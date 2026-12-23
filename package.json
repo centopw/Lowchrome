@@ -1,6 +1,6 @@
 {
   "name": "lowchrome",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "A linter for sloppy UI, on the web and in native apps: high signal, low chrome. Strict tokens, clear hierarchy.",
   "license": "MIT",
   "repository": {
