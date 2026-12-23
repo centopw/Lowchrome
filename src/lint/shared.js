@@ -156,6 +156,24 @@ export function sourceKey(file) {
   return encode(file);
 }
 
+// One finding per source file, counted so an allow file can hold a baseline.
+export function sourceFindings(lint, entries, message, note) {
+  const files = new Map();
+  for (const entry of entries) {
+    if (!files.has(entry.file)) files.set(entry.file, []);
+    files.get(entry.file).push(entry);
+  }
+  return [...files].map(([file, found]) => ({
+    lint,
+    key: sourceKey(file),
+    count: found.length,
+    message: message(found.length),
+    locations: found.map(({ line, column, value }) => ({ file, line, column, label: value })),
+    notes: [note(found)],
+    nodes: [],
+  }));
+}
+
 export function listNote(label, items) {
   const remaining = items.length - MAX_NOTE_ITEMS;
   const values = items.slice(0, MAX_NOTE_ITEMS).join(', ');

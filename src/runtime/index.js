@@ -1,5 +1,7 @@
+import { readFile } from 'node:fs/promises';
 import { basename, format, parse } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { screenId } from '../ir.js';
 import { launchBrowser, withPage } from './browser.js';
 import { captureScreen } from './capture.js';
 import { findSource, sourceIndex } from './source.js';
@@ -23,10 +25,7 @@ export async function readScreens({ urls, viewports, elements = [], root = proce
         ? basename(fileURLToPath(address))
         : address.pathname + address.search;
       for (const [size, viewport] of sizes) {
-        const baseId = name + '@' + size;
-        const occurrence = (screenIds.get(baseId) ?? 0) + 1;
-        screenIds.set(baseId, occurrence);
-        const id = occurrence === 1 ? baseId : baseId + '#' + occurrence;
+        const id = screenId(screenIds, name + '@' + size);
         const captured = await withPage(browser, url, viewport, page => page.evaluate(captureScreen));
         screens.push({ id, name, url, width: viewport.width, height: viewport.height });
         for (const entry of captured) {
@@ -65,7 +64,7 @@ export async function storybookUrls(base) {
 }
 
 export async function annotate({ ir, diagnostics, path }) {
-  const screens = ir.screens.filter(screen => screen.url);
+  const screens = ir.screens.filter(screen => screen.url || screen.picture);
   if (!screens.length) return [];
 
   const byScreen = new Map();
@@ -92,7 +91,8 @@ export async function annotate({ ir, diagnostics, path }) {
     const { dir, name } = parse(path);
     for (const screen of screens) {
       const file = screens.length === 1 ? path : format({ dir, name: name + '-' + (files.length + 1), ext: '.png' });
-      await withPage(browser, screen.url, screen, async page => {
+      await withPage(browser, screen.url ?? 'about:blank', screen, async page => {
+        if (screen.picture) await showPicture(page, screen);
         const boxes = targets.get(screen.id);
         if (boxes?.length) await page.evaluate(drawBoxes, boxes);
         await page.screenshot({ path: file, type: 'png', fullPage: true, animations: 'disabled' });
@@ -103,6 +103,12 @@ export async function annotate({ ir, diagnostics, path }) {
   } finally {
     await browser.close();
   }
+}
+
+async function showPicture(page, { picture, width }) {
+  const data = (await readFile(picture)).toString('base64');
+  await page.setContent(`<body style="margin:0"><img style="display:block;width:${width}px" src="data:;base64,${data}">`);
+  await page.evaluate(() => document.images[0].decode());
 }
 
 function drawBoxes(boxes) {

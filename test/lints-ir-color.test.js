@@ -13,7 +13,7 @@ test('IR handles forward references, spaced lines and future record kinds', () =
   const child = { ...node, tag: 'main', id: 2, parent: 1, future: true };
   const input = jsonl(header, { node: child }, { future: { value: 5 } }, { style }, { screen }, { node });
   const ir = parseIr(input.replaceAll('\n', '\r\n\r\n'));
-  assert.deepEqual(ir, { ...header, styles: [style], screens: [screen], nodes: [child, node] });
+  assert.deepEqual(ir, { ...header, styles: [style], native: [], screens: [screen], nodes: [child, node] });
   assert.deepEqual(parseIr(serializeIr(ir)), ir);
   assert.equal(serializeIr(parseIr(jsonl(header))), jsonl(header) + '\n');
 });

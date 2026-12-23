@@ -402,7 +402,8 @@ test('keys stay stable across ports, screen ids, source lines, labels and box co
   const original = structuredClone(ir);
   const before = check(ir);
   assert.deepEqual(ir, original);
-  assert.deepEqual([...new Set(before.map(({ lint }) => lint))], LINTS);
+  assert.deepEqual([...new Set(before.map(({ lint }) => lint))],
+    LINTS.filter(lint => !['raw-text', 'text-fit'].includes(lint))); // these two read native apps only
   const revised = structuredClone(ir);
   revised.screens[0].url = revised.screens[0].url.replace('3000', '12345');
   revised.screens[0].id = 'new-id';

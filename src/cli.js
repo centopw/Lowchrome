@@ -5,10 +5,12 @@ import { parseArgs } from "node:util";
 import { applyAllow, parseAllow, serializeAllow } from "./allow.js";
 import { renderJson, renderText } from "./format.js";
 import { parseIr, serializeIr } from "./ir.js";
-import { check, LINTS } from "./lint/index.js";
+import { check, LINTS, unchecked } from "./lint/index.js";
 import { sourceKey as encodeKeyPart, viewportClass } from "./lint/shared.js";
+import { NATIVE_SCALES, nativeKey } from "./lint/token-leak.js";
 
 const USAGE = `Usage: lowchrome [dir] [--url <url|file>]... [--storybook <url>] [--viewport WxH]...
+                 [--image <window.png>]... [--image-scale <n>] [--area X,Y,W,H]
                  [--allow <path>] [--update-allow <path>] [--ignore <lint,...>]
                  [--write-ir <path> | --from-ir <path>] [--annotate <out.png>]
                  [--json] [-V] [-h]
@@ -18,6 +20,9 @@ const OPTIONS = {
   url: { type: "string", multiple: true },
   storybook: { type: "string" },
   viewport: { type: "string", multiple: true },
+  image: { type: "string", multiple: true },
+  "image-scale": { type: "string" },
+  area: { type: "string" },
   allow: { type: "string" },
   "update-allow": { type: "string" },
   ignore: { type: "string" },
@@ -39,6 +44,20 @@ function parseViewport(value) {
   return { width, height };
 }
 
+function parseScale(value) {
+  const scale = Number(value);
+  if (!(scale > 0 && scale <= 10)) throw new Error(`invalid image scale ${JSON.stringify(value)} (expected a number such as 2)`);
+  return scale;
+}
+
+function parseArea(value) {
+  const area = value.split(",").map(Number);
+  if (area.length !== 4 || !area.every((part) => part >= 0) || !area[2] || !area[3]) {
+    throw new Error(`invalid area ${JSON.stringify(value)} (expected X,Y,W,H in picture pixels)`);
+  }
+  return area;
+}
+
 function pageUrl(value) {
   if (isAbsolute(value) || !/^[a-z][a-z\d+.-]*:/i.test(value)) {
     return pathToFileURL(value).href;
@@ -50,9 +69,10 @@ function pageUrl(value) {
   return url.href;
 }
 
-function fixedInScope(fixed, files, screens) {
+function fixedInScope(fixed, files, { native = [], screens }) {
   if (!fixed.length) return fixed;
-  const sourceEntries = new Set(files.map((file) => `token-leak ${encodeKeyPart(file)}`));
+  const sourceEntries = new Set(files.flatMap((file) => [`token-leak ${encodeKeyPart(file)}`, `text-fit ${encodeKeyPart(file)}`]));
+  if (native.length) for (const [property] of NATIVE_SCALES) sourceEntries.add(`token-leak ${nativeKey(property)}`);
   const screenScopes = new Set(screens.map((screen) => `${encodeKeyPart(screen.name)}:${viewportClass(screen)}`));
   return fixed.filter((entry) => {
     if (sourceEntries.has(entry)) return true;
@@ -83,14 +103,18 @@ export async function main(argv) {
     }
 
     const {
-      url: urls = [], storybook, viewport, allow: allowPath, ignore,
+      url: urls = [], storybook, viewport, image: images = [], "image-scale": imageScale, area, allow: allowPath, ignore,
       "from-ir": fromIr, "write-ir": writeIr, "update-allow": updateAllow,
       annotate: annotationPath, json,
     } = values;
     if (fromIr && writeIr) throw new Error("--from-ir and --write-ir are mutually exclusive");
-    if (fromIr && (positionals.length || urls.length || storybook || viewport)) {
+    if (fromIr && (positionals.length || urls.length || images.length || storybook || viewport)) {
       throw new Error("--from-ir cannot be combined with source or viewport inputs");
     }
+    if ((imageScale || area) && !images.length) throw new Error("--image-scale and --area require --image");
+    const pictureOptions = {
+      paths: images, scale: imageScale && parseScale(imageScale), area: area && parseArea(area),
+    };
     const ignored = new Set(ignore?.split(",").map((lint) => lint.trim()));
     for (const lint of ignored) {
       if (!LINTS.includes(lint)) throw new Error(`unknown lint ${JSON.stringify(lint)}`);
@@ -118,9 +142,9 @@ export async function main(argv) {
       const root = positionals[0] ?? ".";
       const pages = urls.map(pageUrl);
       const { readSource } = await import("./static/index.js");
-      const { styles, elements, checkedFiles: files } = await readSource(root);
+      const { styles, elements, checkedFiles: files, native } = await readSource(root);
       checkedFiles = files;
-      ir = { version: 0, producer: "lowchrome", styles, screens: [], nodes: [] };
+      ir = { version: 0, producer: "lowchrome", styles, native, screens: [], nodes: [] };
       if (pages.length || storybook) {
         const { readScreens, storybookUrls } = await import("./runtime/index.js");
         if (storybook) {
@@ -130,27 +154,38 @@ export async function main(argv) {
         }
         Object.assign(ir, await readScreens({ urls: pages, viewports, elements, root }));
       }
+      if (images.length) {
+        const { readPictures } = await import("./picture/index.js");
+        const { screens, nodes } = await readPictures(pictureOptions);
+        ir.screens.push(...screens);
+        ir.nodes.push(...nodes);
+      }
     }
 
     const diagnostics = check(ir).filter(({ lint }) => !ignored.has(lint));
     const { remaining, fixed } = applyAllow(diagnostics, allow);
     if (annotationPath) {
-      if (!ir.screens.some(({ url }) => url)) throw new Error("--annotate requires a screen with a URL");
+      if (!ir.screens.some(({ url, picture }) => url || picture)) throw new Error("--annotate requires a screen with a URL or a picture");
       const { annotate } = await import("./runtime/index.js");
       await annotate({ ir, diagnostics: remaining, path: annotationPath });
     }
     if (writeIr) await writeFile(writeIr, serializeIr(ir));
     if (updateAllow) await writeFile(updateAllow, serializeAllow(diagnostics));
 
-    const sizes = new Set(ir.screens.map(({ width, height }) => `${width}x${height}`));
+    const sizes = new Set(ir.screens.filter(({ picture }) => !picture).map(({ width, height }) => `${width}x${height}`));
+    const gaps = unchecked(ir);
     const render = json ? renderJson : renderText;
     process.stdout.write(render(remaining, {
       viewports: sizes.size,
-      fixed: fixedInScope(fixed, checkedFiles, ir.screens),
+      pictures: ir.screens.length && ir.screens.filter(({ picture }) => picture).length,
+      unchecked: gaps,
+      fixed: fixedInScope(fixed, checkedFiles, ir),
       allowPath,
       color: process.stdout.isTTY && !Object.hasOwn(process.env, "NO_COLOR"),
     }));
-    return remaining.length ? 1 : 0;
+    if (remaining.length) return 1;
+    // A native app nobody looked at has not passed.
+    return ir.native?.length && !ir.screens.length ? 3 : 0;
   } catch (error) {
     const reason = error.message.split(/\r?\n/, 1)[0].trim();
     process.stderr.write(`lowchrome: ${reason}\n`);

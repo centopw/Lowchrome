@@ -39,6 +39,9 @@ Studied: `deterministic-machines/deslop-please` 0.3.0 (commit a2945f2), a Rust l
 - Component prop surfaces are left out: that is component API design, not something a rendered page shows.
 - Contrast ratio is recorded in the IR. No lint reads it yet.
 - Svelte is read with the HTML grammar, since no maintained Svelte grammar ships WASM on npm. Vue templates likewise.
+- Native apps are read from a picture, because many expose no element tree. macOS's Vision reads the text through `osascript`: nothing to install and nothing leaves the machine. Other systems get a clear error.
+- A picture yields text lines only. Picture rules ask for more evidence than the rendered ones, and every finding says it is an estimate. We do not guess boxes, buttons or colours from pixels.
+- No server (MCP): agents already run the command through the skill.
 - Open: pages behind a login. Today: a producer writes the IR and `--from-ir` lints it.
 
 ## 3. Files
@@ -52,7 +55,9 @@ src/ir.js               parse, serialise, validate the IR
 src/color.js            CSS colour parsing, luminance, contrast, hue
 src/lint/index.js       LINTS, check(ir)
 src/lint/<name>.js      one file per lint
-src/static/*.js         source frontend
+src/lint/picture.js     the rules that read pictures
+src/static/*.js         source frontend; native.js reads gpui chains
+src/picture/*.js        picture frontend; read-text.js runs in osascript
 src/runtime/*.js        browser frontend, source mapping, annotate
 test/*.test.js          tests; fixtures in test/fixtures/
 ```
@@ -70,7 +75,9 @@ JSON Lines. First the header, then records in any order. Absent means unknown or
 
 **style**: a literal written in source. `form` is `raw-color` (hex/rgb/hsl/oklch etc. literal), `arbitrary` (Tailwind bracket value) or `inline` (literal px or colour in a style attribute/object). `property` when known.
 
-**screen**: required `id`, `name`, `width`, `height`; optional `url`. `name` is the URL's path plus query (the file name for `file:` URLs), so keys survive a port change. A viewport under 768 wide is mobile; 1024 and up is desktop.
+**native**: a fact from native UI source: `{file,line,column,property,value}`, all required, `value` a string. `property` is `toolkit` (one per native file, so a run knows it met a native app), `text_size`, `rounded` (numbers), or `wrapping-text` (text of unknown length that may wrap inside a box of fixed height). Literal colours are `style` records.
+
+**screen**: required `id`, `name`, `width`, `height`; optional `url`, or `picture` (the image's absolute path). On a picture screen sizes are in points and each node is one line of text: `tag` `text`, `text`, `name`, `box`, no parent. Only picture rules read it. `name` is the URL's path plus query (the file name for `file:` URLs), so keys survive a port change. A viewport under 768 wide is mobile; 1024 and up is desktop.
 
 **node**: one per rendered element, in document order, parents first. Required: `screen`, `id` (integer), `tag`, `box` `[x,y,w,h]` in CSS px relative to the page, not the viewport. Optional:
 
@@ -114,6 +121,7 @@ parseColor(css) -> {r,g,b,a} | null      // hex, rgb(), hsl(), oklch(), oklab(),
 over(top, bottom), contrast(a, b), toHsl(c)
 // src/lint/index.js
 LINTS                          // names, in the order of section 6
+unchecked(ir) -> string[]      // what the run could not see
 check(ir) -> Diagnostic[]      // pure, sorted by lint order then key
 // src/static/index.js
 readSource(root) -> Promise<{styles, elements}>
@@ -122,6 +130,8 @@ readSource(root) -> Promise<{styles, elements}>
 readScreens({urls, viewports:[{width,height}], elements}) -> Promise<{screens, nodes}>
 storybookUrls(base) -> Promise<string[]>        // from <base>/index.json, type "story" only
 annotate({ir, diagnostics, path}) -> Promise<string[]>   // files written
+// src/picture/index.js
+readPictures({paths, scale, area}) -> Promise<{screens, nodes}>
 // src/allow.js
 parseAllow(text), serializeAllow(diagnostics), applyAllow(diagnostics, allow) -> {remaining, fixed}
 // src/format.js
@@ -158,6 +168,10 @@ Shared notions (`src/lint/`, one helper file):
 | `chrome-bloat` | desktop only, first viewport: over 55% of it is chrome. Rasterise in 8px cells: chrome is any cell in a navigation, banner, complementary or contentinfo landmark, or in a surface and not covered by content. Content is text boxes, images, svg, canvas, video and controls outside those landmarks | plain whitespace: it is how we want groups separated |
 | `affordance-lie` | non-interactive topmost node with `cursor: pointer`, or `hover` on a node with a fill or border, and no interactive ancestor or descendant and not a label; on mobile, interactive targets under 44x44 (one finding per screen) | links inside a run of text, disabled controls, controls whose label is large enough |
 | `decor-slop` | `backdropFilter` blur on a node that is not fixed, sticky or a dialog; a gradient with two saturated stops at least 30 degrees of hue apart on a node holding text; an emoji opening a heading, list item or button | gradients on images or empty decoration; plain digits, `#`, `*`, (c), (r), (tm) |
+| `raw-text` | (picture) lines with a shell command, absolute path, language tag or Markdown marks; 3 or more neighbours with the same text of 12 characters or more | short repeated states such as "In progress"; `~` paths; text outside `--area` |
+| `text-fit` | (picture) two lines whose boxes overlap by 20% or more; (gpui source) a template or a name-like value in a box of fixed height that neither truncates, scrolls nor keeps its own width | text whose length is known from the source |
+
+On a picture `alignment-drift` reports a single line 2 to 5 points off a left edge that at least 3 neighbours share. The lower bound grows with the window (3.2 points at 1470), because recognition rounds positions. In gpui source `token-leak` also counts distinct text sizes (max 5) and corner sizes (max 4) across the app.
 
 `help` asks for the decision, not the edit. For each lint:
 
@@ -169,11 +183,14 @@ Shared notions (`src/lint/`, one helper file):
 - chrome-bloat: "What did the user come here to see? Give it the space: cut or merge bars, panels and padding."
 - affordance-lie: "Does it act? Then make it a real button or link, big enough to tap. If not, stop it looking like one."
 - decor-slop: "What does this decoration tell the user? If nothing, remove it; if something, say it with words, an icon or a token."
+- raw-text: "What does the reader need to know here? Say that in plain words; keep commands, paths and marks for a detail view."
+- text-fit: "What happens to the longest text? Let the row grow, or keep the text on one line and cut it with an ellipsis."
 
 ## 7. CLI
 
 ```
 lowchrome [dir] [--url <url|file>]... [--storybook <url>] [--viewport WxH]...
+          [--image <window.png>]... [--image-scale <n>] [--area X,Y,W,H]
           [--allow <path>] [--update-allow <path>] [--ignore <lint,...>]
           [--write-ir <path> | --from-ir <path>] [--annotate <out.png>]
           [--json] [-V] [-h]
@@ -181,7 +198,9 @@ lowchrome [dir] [--url <url|file>]... [--storybook <url>] [--viewport WxH]...
 
 - `dir` (default `.`) is scanned as source; files come from `git ls-files -co --exclude-standard`, else a walk that skips node_modules, dist, build and dot directories. Without `--url` only source lints run, and the summary says so.
 - Viewports default to `1440x900` and `390x844`. `--url` accepts a path to an HTML file.
-- Unknown options, lints or viewports, a page that fails to load, and an HTTP status >= 400 are exit 2 with a one-line reason. A page that did not load is never "ok".
+- Unknown options, lints or viewports, a page that fails to load, and an HTTP status >= 400 are exit 2 with a one-line reason. A page that did not load is never "ok". Neither is a picture without readable text.
+- Exit 3: native source without findings and without a picture. The app was not looked at, so it has not passed.
+- The summary lists what was not checked; `--json` has it as `unchecked`.
 - Allow file: `<lint> <key>` lines, sorted, plus ` #<count>` for counting lints. More than the baselined count is a new error; fixed entries never fail.
 
 ```

@@ -1,7 +1,7 @@
 {
   "name": "lowchrome",
   "version": "0.1.1",
-  "description": "A linter for sloppy UI: high signal, low chrome. Strict tokens, clear hierarchy.",
+  "description": "A linter for sloppy UI, on the web and in native apps: high signal, low chrome. Strict tokens, clear hierarchy.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -13,6 +13,8 @@
     "design",
     "css",
     "tailwind",
+    "native",
+    "gpui",
     "ai-agents"
   ],
   "type": "module",

@@ -1,6 +1,6 @@
 # lowchrome
 
-High signal, low chrome. Use a small set of design tokens and give the most important content and action the clearest hierarchy. Lowchrome checks source and rendered pages for eight signs that the interface is getting in the way.
+High signal, low chrome. Use a small set of design tokens and give the most important content and action the clearest hierarchy. Lowchrome checks web pages, and pictures of any other app, for ten signs that the interface is getting in the way.
 
 ## Install
 
@@ -26,17 +26,35 @@ npx lowchrome src --storybook http://localhost:6006 --viewport 1440x900 --viewpo
 | `--url <url\|file>` | Render an HTTP(S) URL, file URL, or local HTML path. Repeat for more pages. |
 | `--storybook <url>` | Render each story listed in the Storybook's `index.json`. |
 | `--viewport WxH` | Set a viewport in CSS pixels. Repeat for more sizes. The defaults are `1440x900` and `390x844`. |
+| `--image <picture>` | Check a screenshot of any app: desktop, terminal or mobile. Repeat for more. Needs macOS. See [Native apps](#native-apps). |
+| `--image-scale <n>` | Picture pixels per point, `2` for most Retina screenshots. Defaults to the picture's own density, or the `@2x` in its name. |
+| `--area X,Y,W,H` | Check only this part of every picture, in picture pixels. |
 | `--allow <path>` | Apply a checked-in baseline such as `.lowchrome.allow`. |
 | `--update-allow <path>` | Write the current findings as a baseline. |
 | `--ignore <lint,...>` | Skip a comma-separated list of lints for this run. |
 | `--write-ir <path>` | Save the source and rendered facts as JSON Lines. |
 | `--from-ir <path>` | Lint existing JSON Lines. Use it on its own as the input, without a directory, URL, Storybook, viewport, or `--write-ir`. |
-| `--annotate <out.png>` | Reopen screen URLs and draw findings on PNG screenshots. Several screens get numbered filenames such as `out-1.png`. |
-| `--json` | Write a JSON object with diagnostics, viewport count, and fixed baseline entries. |
+| `--annotate <out.png>` | Reopen screen URLs and pictures and draw findings on PNG screenshots. Several screens get numbered filenames such as `out-1.png`. |
+| `--json` | Write a JSON object with diagnostics, viewport and picture counts, what was not checked, and fixed baseline entries. |
 | `-V`, `--version` | Print the version. |
 | `-h`, `--help` | Print usage. |
 
-With no URLs or Storybook, a run scans source only. Exit status is `0` for a clean run, `1` for findings, or `2` for invalid input or failed reads, including HTTP errors.
+With no URLs or Storybook, a run scans source only. Exit status is `0` for a clean run, `1` for findings, `2` for invalid input or failed reads, including HTTP errors, or `3` when a native app's source has no findings but nobody looked at the app.
+
+## Native apps
+
+Take a screenshot of the window and pass it with the app's source.
+
+```sh
+npx lowchrome src --image window.png --image-scale 2
+npx lowchrome src --image window.png --image-scale 2 --area 0,0,620,1846 --annotate marked.png
+```
+
+**From a picture**, macOS reads the text and its position on your machine. Lowchrome then looks for code, paths and Markdown marks used as labels, neighbouring lines that repeat, overlapping text, and lines just off the edge their neighbours share. Use `--area` to leave out terminals, editors and logs, where code belongs.
+
+**From source**, it reads gpui element chains in JavaScript (files that import `gpui-kit` or `gpui-base`): literal colours, too many text or corner sizes across the app, and text that can wrap inside a fixed height.
+
+Everything from a picture is an estimate and is marked so. Each run lists what it could not check, such as nested boxes, competing buttons, click targets, and text that overlaps too much to be read. Look at the picture for those.
 
 ## Dashboard examples
 
@@ -47,7 +65,7 @@ node bin/lowchrome.js examples --url examples/sloppy.html
 node bin/lowchrome.js examples --url examples/improved.html
 ```
 
-The sloppy run reports 20 findings covering all eight lints. This is its desktop `cta-fight` diagnostic.
+The sloppy run reports 20 findings covering all eight web lints. This is its desktop `cta-fight` diagnostic.
 
 ```text
 error[cta-fight]: 2 primary-emphasis buttons compete in one viewport
@@ -75,6 +93,8 @@ Lowchrome looks for specific sloppy patterns. Whether a design is good, feels cu
 | `chrome-bloat` | Bars and surfaces that claim over 55% of the first desktop viewport | What deserves that space? |
 | `affordance-lie` | Elements that look clickable and small mobile tap targets | Does this act, and can someone tap it? |
 | `decor-slop` | In-flow blur, vivid gradients behind text, or emoji that open headings, list items, or buttons | What information does this decoration carry? |
+| `raw-text` | Pictures: commands, paths, Markdown marks or repeated lines used as interface text | What does the reader need to know here? |
+| `text-fit` | Pictures: overlapping text. gpui source: text that can wrap inside a fixed height | What happens to the longest text? |
 
 ## Allow file
 
@@ -119,6 +139,7 @@ Check the rendered result and rerun lowchrome. Do not silence findings with
 
 ## Known limits
 
+- Pictures need macOS. SwiftUI, Rust gpui and other native source is not read; a picture still works for them.
 - The browser frontend has no login flow. Capture authenticated screens with your own producer and pass the IR to `--from-ir`.
 - The IR records contrast where it can compute it. The lints cover neither contrast compliance nor component prop surfaces.
 - Svelte and Vue templates use the HTML grammar. An expression like `a<b && c>d` can look like a tag, and a dynamic class can leave a misleading literal match in the source index. Check the rendered element if a source line looks wrong.

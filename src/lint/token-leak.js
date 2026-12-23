@@ -1,4 +1,4 @@
-import { listNote, screenFinding, sourceKey } from './shared.js';
+import { listNote, screenFinding, sourceFindings } from './shared.js';
 
 // A small set of radii, shadows and type sizes keeps the design scale recognizable.
 export const MAX_RADII = 4;
@@ -8,22 +8,38 @@ export const MAX_FONT_SIZES = 5;
 export const FULL_RADIUS_FRACTION = 0.5;
 
 export function sourceTokenLeak(styles) {
-  const files = new Map();
-  for (const style of styles) {
-    if (style.property?.trim().startsWith('--') || /(?:^|:)\[--[\w-]+:/.test(style.value)
-        || /(?:^|[^\w-])(?:var|theme)\s*\(/i.test(style.value)) continue;
-    if (!files.has(style.file)) files.set(style.file, []);
-    files.get(style.file).push(style);
-  }
-  return [...files].map(([file, entries]) => ({
-    lint: 'token-leak',
-    key: sourceKey(file),
-    count: entries.length,
-    message: `${entries.length} source ${entries.length === 1 ? 'literal bypasses' : 'literals bypass'} the token scale`,
-    locations: entries.map(({ line, column, value }) => ({ file, line, column, label: value })),
-    notes: [listNote('Source literals include ', entries.map(({ value }) => value))],
-    nodes: [],
-  }));
+  const literals = styles.filter(style => !(style.property?.trim().startsWith('--') || /(?:^|:)\[--[\w-]+:/.test(style.value)
+    || /(?:^|[^\w-])(?:var|theme)\s*\(/i.test(style.value)));
+  return sourceFindings('token-leak', literals,
+    count => `${count} source ${count === 1 ? 'literal bypasses' : 'literals bypass'} the token scale`,
+    entries => listNote('Source literals include ', entries.map(({ value }) => value)));
+}
+
+// One scale serves the whole app, so native sizes are counted across files.
+export const NATIVE_SCALES = [
+  ['text_size', 'text sizes', MAX_FONT_SIZES],
+  ['rounded', 'corner sizes', MAX_RADII],
+];
+export const nativeKey = property => `native:${property}`;
+
+export function nativeTokenLeak(native) {
+  return NATIVE_SCALES.flatMap(([property, label, limit]) => {
+    const values = new Map();
+    for (const entry of native) {
+      if (entry.property === property && !values.has(entry.value)) values.set(entry.value, entry);
+    }
+    if (values.size <= limit) return [];
+    const sorted = [...values.values()].sort((a, b) => a.value - b.value);
+    return [{
+      lint: 'token-leak',
+      key: nativeKey(property),
+      count: values.size,
+      message: `${values.size} distinct ${label} in the app's source (max ${limit})`,
+      locations: sorted.map(({ file, line, column, value }) => ({ file, line, column, label: value })),
+      notes: [listNote('Distinct values include ', sorted.map(({ value }) => value))],
+      nodes: [],
+    }];
+  });
 }
 
 export function screenTokenLeak(context) {

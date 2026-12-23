@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { Language, Parser } from 'web-tree-sitter';
 import { readMarkup, readScript } from './markup.js';
+import { readNative } from './native.js';
 import { readCss } from './styles.js';
 
 const git = promisify(execFile);
@@ -70,7 +71,8 @@ export async function readSource(root) {
   const styles = [];
   const elements = [];
   const checkedFiles = [];
-  if (!files.length) return { styles, elements, checkedFiles };
+  const native = [];
+  if (!files.length) return { styles, elements, checkedFiles, native };
   wasm ??= Parser.init().then(async () => new Map(await Promise.all(
     Object.entries(grammarFiles).map(async ([name, path]) => [name, await Language.load(path)]),
   )));
@@ -109,6 +111,9 @@ export async function readSource(root) {
             ...location(offset), form, value, ...(property && { property }),
           });
         },
+        native(offset, property, value) {
+          native.push({ ...location(offset), property, value });
+        },
         element(offset, tag, className, text) {
           elements.push({
             ...location(offset), tag, ...(className && { class: className }), ...(text && { text }),
@@ -117,12 +122,16 @@ export async function readSource(root) {
       };
       if (language === 'css') readCss(context, source, 0);
       else if (language === 'html') readMarkup(context, source, ext);
-      else readScript(context, language, source, 0);
+      else {
+        readScript(context, language, source, 0);
+        if (readNative(context, language, source)) context.native(0, 'toolkit', 'gpui');
+      }
       checkedFiles.push(file);
       for (const [, style] of [...fileStyles].sort(([a], [b]) => a - b)) styles.push(style);
     }
   } finally {
     parser.delete();
   }
-  return { styles, elements, checkedFiles };
+  native.sort((a, b) => files.indexOf(a.file) - files.indexOf(b.file) || a.line - b.line || a.column - b.column);
+  return { styles, elements, checkedFiles, native };
 }

@@ -5,8 +5,10 @@ import { chromeBloat } from './chrome-bloat.js';
 import { ctaFight } from './cta-fight.js';
 import { decorSlop } from './decor-slop.js';
 import { hierarchyFlat } from './hierarchy-flat.js';
+import { pictureDrift, pictureRawText, pictureTextFit } from './picture.js';
 import { MAX_NOTE_ITEMS, screenContext } from './shared.js';
-import { screenTokenLeak, sourceTokenLeak } from './token-leak.js';
+import { sourceTextFit } from './text-fit.js';
+import { nativeTokenLeak, screenTokenLeak, sourceTokenLeak } from './token-leak.js';
 
 const rules = [
   ['card-ception', cardCeption,
@@ -25,7 +27,20 @@ const rules = [
     'Does it act? Then make it a real button or link, big enough to tap. If not, stop it looking like one.'],
   ['decor-slop', decorSlop,
     'What does this decoration tell the user? If nothing, remove it; if something, say it with words, an icon or a token.'],
+  ['raw-text', null,
+    'What does the reader need to know here? Say that in plain words; keep commands, paths and marks for a detail view.'],
+  ['text-fit', null,
+    'What happens to the longest text? Let the row grow, or keep the text on one line and cut it with an ellipsis.'],
 ];
+
+// A picture holds only text lines, so just these rules can read it.
+const pictureRules = {
+  'alignment-drift': pictureDrift, 'raw-text': pictureRawText, 'text-fit': pictureTextFit,
+};
+const sourceRules = {
+  'token-leak': ({ styles, native }) => [...sourceTokenLeak(styles), ...nativeTokenLeak(native)],
+  'text-fit': ({ native }) => sourceTextFit(native),
+};
 
 export const LINTS = Object.freeze(rules.map(([name]) => name));
 
@@ -60,13 +75,27 @@ function mergeFindings(findings, help) {
   });
 }
 
-export function check({ styles, screens, nodes }) {
+export function check({ styles, native = [], screens, nodes }) {
   const byScreen = new Map(screens.map(screen => [screen.id, []]));
   for (const node of nodes) byScreen.get(node.screen).push(node);
   const contexts = screens.map(screen => screenContext(screen, byScreen.get(screen.id)));
-  return rules.flatMap(([name, rule, help]) => {
-    const findings = contexts.flatMap(rule);
-    if (name === 'token-leak') findings.push(...sourceTokenLeak(styles));
-    return mergeFindings(findings, help);
-  });
+  const rendered = contexts.filter(({ screen }) => !screen.picture);
+  const pictures = contexts.filter(({ screen }) => screen.picture);
+  return rules.flatMap(([name, rule, help]) => mergeFindings([
+    ...(rule ? rendered.flatMap(rule) : []),
+    ...(pictureRules[name] ? pictures.flatMap(pictureRules[name]) : []),
+    ...(sourceRules[name]?.({ styles, native }) ?? []),
+  ], help));
+}
+
+// What a run could not see. A clean result says nothing about these.
+export function unchecked({ native = [], screens }) {
+  const gaps = [];
+  if (native.length && !screens.length) {
+    gaps.push('how the native app looks: only its source was read; pass --image <window.png>');
+  }
+  if (screens.some(({ picture }) => picture)) {
+    gaps.push('in pictures: nested boxes, competing buttons, colours, text sizes, click targets, centred lists, and text too overlapped to read; look at the picture yourself');
+  }
+  return gaps;
 }
