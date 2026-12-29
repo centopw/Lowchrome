@@ -1,5 +1,9 @@
 # lowchrome
 
+[![npm version](https://img.shields.io/npm/v/lowchrome)](https://www.npmjs.com/package/lowchrome)
+[![Test and publish](https://github.com/centopw/Lowchrome/actions/workflows/publish.yml/badge.svg)](https://github.com/centopw/Lowchrome/actions/workflows/publish.yml)
+[![latest release](https://img.shields.io/github/v/tag/centopw/Lowchrome?label=release)](https://github.com/centopw/Lowchrome/tags)
+
 High signal, low chrome. Use a small set of design tokens and give the most important content and action the clearest hierarchy. Lowchrome checks web pages, and pictures of any other app, for the signs that the interface is getting in the way.
 
 ## Install
