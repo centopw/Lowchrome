@@ -226,6 +226,22 @@ test('alignment-drift measures content insets for unsurfaced siblings', () => {
   ]), []);
 });
 
+test('alignment-drift ignores the hairline chrome of a flush sibling pair', () => {
+  const chip = {
+    tag: 'a', role: 'link', interactive: true, display: 'flex',
+    box: [222.21875, 1551, 79.78125, 44], border: [1, 1, 1, 1], padding: [0, 12, 0, 12],
+  };
+  const star = { tag: 'button', role: 'button', interactive: true, display: 'grid', box: [328, 1551, 44, 44] };
+  assert.deepEqual(findings('alignment-drift', [chip, star]), []);
+  assert.match(findings('alignment-drift', [
+    { ...chip, border: [2, 2, 2, 2] }, star,
+  ])[0].message, /2px in vertical/);
+  // An asymmetric inset pushes the content centre, so the same 1px is reported.
+  assert.match(findings('alignment-drift', [
+    { ...chip, padding: [3, 12, 0, 12] }, star,
+  ])[0].message, /1px in vertical/);
+});
+
 test('alignment-drift skips inline, positioned, table and baseline participants', () => {
   const first = { box: [16, 20, 100, 40] };
   const second = { box: [20, 70, 110, 40] };
@@ -242,6 +258,34 @@ test('alignment-drift skips inline, positioned, table and baseline participants'
 
 const copy = (characters, size, weight = 400, fields = {}) => ({
   text: 'a'.repeat(characters), font: { size, weight }, ...fields,
+});
+
+test('text-contrast reads the recorded ratio against the size and weight floor', () => {
+  const dim = copy(12, 11, 500, { contrast: 3.06, color: 'rgb(85, 99, 108)' });
+  const large = copy(12, 32, 400, { contrast: 3.2 });
+  const bold = copy(12, 19, 700, { contrast: 2.9 });
+  const readable = copy(12, 16, 400, { contrast: 4.5 });
+  const result = findings('text-contrast', [dim, large, bold, readable]);
+  assert.deepEqual(result.map(({ count, message }) => [count, message]), [
+    [1, '1 text sits below the 3:1 contrast floor'],
+    [1, '1 text sits below the 4.5:1 contrast floor'],
+  ]);
+  assert.match(result[1].notes[1], /^Lowest: 11px rgb\(85, 99, 108\) 3\.06:1$/);
+
+  for (const skipped of [
+    copy(12, 11, 400, { contrast: 1, disabled: true }),
+    copy(12, 11, 400, { contrast: 1, backgroundClip: 'text' }),
+    copy(12, 11, 400, { contrast: 1, text: undefined }),
+  ]) assert.deepEqual(findings('text-contrast', [skipped]), []);
+});
+
+test('text-contrast reports the count but keeps the worst seven on the line', () => {
+  const lines = Array.from({ length: 9 }, (_, index) => copy(4, 13, 400, { contrast: 2 + index / 100 }));
+  const [finding] = findings('text-contrast', lines);
+  assert.equal(finding.count, 9);
+  assert.equal(finding.nodes.length, 7);
+  assert.match(finding.notes[1], /and 2 more$/);
+  assert.equal(finding.notes[1].match(/13px/g).length, 7);
 });
 
 test('hierarchy-flat uses character mode and respects both size and weight boundaries', () => {
@@ -394,7 +438,7 @@ test('keys stay stable across ports, screen ids, source lines, labels and box co
     { tag: 'h1', class: 'header', text: '✨ Heading' },
     { tag: 'nav', box: [0, 0, 1200, 480] },
     { class: 'fake action', cursor: 'pointer' },
-    copy(80, 16, 600, { class: 'copy' }),
+    copy(80, 16, 600, { class: 'copy', contrast: 2.4 }),
     { class: 'row', display: 'flex' },
     { parent: 11, class: 'left', box: [0, 40, 100, 30] },
     { parent: 11, class: 'right', box: [120, 42, 100, 30] },
@@ -403,7 +447,7 @@ test('keys stay stable across ports, screen ids, source lines, labels and box co
   const before = check(ir);
   assert.deepEqual(ir, original);
   assert.deepEqual([...new Set(before.map(({ lint }) => lint))],
-    LINTS.filter(lint => !['raw-text', 'text-fit'].includes(lint))); // these two read native apps only
+    LINTS.filter(lint => !['raw-text', 'text-fit', 'transition-cover'].includes(lint))); // these read source only
   const revised = structuredClone(ir);
   revised.screens[0].url = revised.screens[0].url.replace('3000', '12345');
   revised.screens[0].id = 'new-id';

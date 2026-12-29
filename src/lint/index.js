@@ -8,6 +8,8 @@ import { hierarchyFlat } from './hierarchy-flat.js';
 import { pictureDrift, pictureRawText, pictureTextFit } from './picture.js';
 import { MAX_NOTE_ITEMS, screenContext } from './shared.js';
 import { sourceTextFit } from './text-fit.js';
+import { textContrast } from './text-contrast.js';
+import { sourceTransitionCover } from './transition-cover.js';
 import { nativeTokenLeak, screenTokenLeak, sourceTokenLeak } from './token-leak.js';
 
 const rules = [
@@ -27,6 +29,10 @@ const rules = [
     'Does it act? Then make it a real button or link, big enough to tap. If not, stop it looking like one.'],
   ['decor-slop', decorSlop,
     'What does this decoration tell the user? If nothing, remove it; if something, say it with words, an icon or a token.'],
+  ['text-contrast', textContrast,
+    'Is this text meant to be read? If yes, raise the colour to the floor or make the text larger and bolder; if not, remove it.'],
+  ['transition-cover', null,
+    'Name the element that holds the text, then hide the old copy with ::view-transition-old(name) { display: none; }.'],
   ['raw-text', null,
     'What does the reader need to know here? Say that in plain words; keep commands, paths and marks for a detail view.'],
   ['text-fit', null,
@@ -40,6 +46,7 @@ const pictureRules = {
 const sourceRules = {
   'token-leak': ({ styles, native }) => [...sourceTokenLeak(styles), ...nativeTokenLeak(native)],
   'text-fit': ({ native }) => sourceTextFit(native),
+  'transition-cover': ({ motions }) => sourceTransitionCover(motions),
 };
 
 export const LINTS = Object.freeze(rules.map(([name]) => name));
@@ -75,7 +82,7 @@ function mergeFindings(findings, help) {
   });
 }
 
-export function check({ styles, native = [], screens, nodes }) {
+export function check({ styles, native = [], motions = [], screens, nodes }) {
   const byScreen = new Map(screens.map(screen => [screen.id, []]));
   for (const node of nodes) byScreen.get(node.screen).push(node);
   const contexts = screens.map(screen => screenContext(screen, byScreen.get(screen.id)));
@@ -84,7 +91,7 @@ export function check({ styles, native = [], screens, nodes }) {
   return rules.flatMap(([name, rule, help]) => mergeFindings([
     ...(rule ? rendered.flatMap(rule) : []),
     ...(pictureRules[name] ? pictures.flatMap(pictureRules[name]) : []),
-    ...(sourceRules[name]?.({ styles, native }) ?? []),
+    ...(sourceRules[name]?.({ styles, native, motions }) ?? []),
   ], help));
 }
 
@@ -96,6 +103,9 @@ export function unchecked({ native = [], screens }) {
   }
   if (screens.some(({ picture }) => picture)) {
     gaps.push('in pictures: nested boxes, competing buttons, colours, text sizes, click targets, centred lists, and text too overlapped to read; look at the picture yourself');
+  }
+  if (screens.some(({ picture }) => !picture)) {
+    gaps.push('text contrast over images, gradients and blend modes: the capture leaves those backdrops unmeasured');
   }
   return gaps;
 }

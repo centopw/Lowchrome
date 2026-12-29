@@ -52,7 +52,9 @@ test('walks a non-Git directory without build output, dot directories or symlink
   const { styles, checkedFiles } = await readSource(root);
   assert.deepEqual(styles.map(style => style.file), ['src/keep.css']);
   assert.deepEqual(checkedFiles, ['src/keep.css']);
-  assert.deepEqual(await readSource(join(root, 'empty')), { styles: [], elements: [], checkedFiles: [], native: [] });
+  assert.deepEqual(await readSource(join(root, 'empty')), {
+    styles: [], elements: [], motions: [], checkedFiles: [], native: [],
+  });
   await assert.rejects(readSource(join(root, 'missing')), { code: 'ENOENT' });
 });
 

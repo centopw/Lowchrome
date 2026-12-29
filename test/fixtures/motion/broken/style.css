@@ -1,0 +1,15 @@
+.sidebar .nav-active::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  background: var(--accent-tint);
+  view-transition-name: nav-active;
+}
+
+.phone-tabs .tab:after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+  view-transition-name: tab-bar;
+}

@@ -71,7 +71,8 @@ function pageUrl(value) {
 
 function fixedInScope(fixed, files, { native = [], screens }) {
   if (!fixed.length) return fixed;
-  const sourceEntries = new Set(files.flatMap((file) => [`token-leak ${encodeKeyPart(file)}`, `text-fit ${encodeKeyPart(file)}`]));
+  const sourceEntries = new Set(files.flatMap((file) => [`token-leak ${encodeKeyPart(file)}`,
+    `text-fit ${encodeKeyPart(file)}`, `transition-cover ${encodeKeyPart(file)}`]));
   if (native.length) for (const [property] of NATIVE_SCALES) sourceEntries.add(`token-leak ${nativeKey(property)}`);
   const screenScopes = new Set(screens.map((screen) => `${encodeKeyPart(screen.name)}:${viewportClass(screen)}`));
   return fixed.filter((entry) => {
@@ -137,14 +138,14 @@ export async function main(argv) {
     let checkedFiles;
     if (fromIr) {
       ir = parseIr(await readFile(fromIr, "utf8"));
-      checkedFiles = ir.styles.map(({ file }) => file);
+      checkedFiles = [...new Set([...ir.styles, ...ir.motions].map(({ file }) => file))];
     } else {
       const root = positionals[0] ?? ".";
       const pages = urls.map(pageUrl);
       const { readSource } = await import("./static/index.js");
-      const { styles, elements, checkedFiles: files, native } = await readSource(root);
+      const { styles, elements, motions, checkedFiles: files, native } = await readSource(root);
       checkedFiles = files;
-      ir = { version: 0, producer: "lowchrome", styles, native, screens: [], nodes: [] };
+      ir = { version: 0, producer: "lowchrome", styles, motions, native, screens: [], nodes: [] };
       if (pages.length || storybook) {
         const { readScreens, storybookUrls } = await import("./runtime/index.js");
         if (storybook) {

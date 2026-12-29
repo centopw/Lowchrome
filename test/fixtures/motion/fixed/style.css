@@ -1,0 +1,26 @@
+.sidebar .nav-active {
+  view-transition-name: nav-active;
+}
+
+::view-transition-old(nav-active) {
+  display: none;
+}
+
+::view-transition-new(nav-active) {
+  animation: none;
+}
+
+.sidebar .nav-active::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--accent-tint);
+}
+
+.phone-tabs .tab {
+  view-transition-name: tab-bar;
+}
+
+.tab-badge {
+  view-transition-name: none;
+}

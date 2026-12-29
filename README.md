@@ -1,8 +1,28 @@
 # lowchrome
 
-High signal, low chrome. Use a small set of design tokens and give the most important content and action the clearest hierarchy. Lowchrome checks web pages, and pictures of any other app, for ten signs that the interface is getting in the way.
+High signal, low chrome. Use a small set of design tokens and give the most important content and action the clearest hierarchy. Lowchrome checks web pages, and pictures of any other app, for the signs that the interface is getting in the way.
 
 ## Install
+
+### As an agent skill (start here)
+
+[The skill](skills/lowchrome/SKILL.md) tells an agent when to run lowchrome, which motion settings to design, and how to fix what it finds. Install it once for Claude Code, Codex, Cursor and other agents:
+
+```sh
+npx skills add centopw/Lowchrome
+```
+
+Then paste this into the project's `AGENTS.md`, so the agent reaches for it on UI work:
+
+```md
+Run lowchrome on the affected screens at mobile and desktop sizes.
+Fix findings from first principles. Decide what users need to see and do first,
+which groups need boundaries, and which spacing, type, and color tokens express that hierarchy.
+Check the rendered result and rerun lowchrome. Do not silence findings with
+--ignore, allow-file edits, or class shuffling just to pass.
+```
+
+### As a command
 
 With Node.js 20 or later:
 
@@ -79,7 +99,7 @@ The improved run reports `lowchrome: 0 errors across 2 viewports`.
 
 ## A clean run
 
-Lowchrome looks for specific sloppy patterns. Whether a design is good, feels current, and serves its users takes a look at the rendered screen. A plain draft can pass every lint and still be too basic for its users. Give your agent a visual target, such as a screenshot or mockup, alongside the linter. Compare the rendered result with that target.
+Lowchrome looks for specific sloppy patterns. Whether a design is good, feels current, and serves its users takes a look at the rendered screen. Captures run with animation and transition off, so motion is not part of a lint verdict; the skill guide says which motion settings to use and how to check a moving highlight frame by frame. A plain draft can pass every lint and still be too basic for its users. Give your agent a visual target, such as a screenshot or mockup, alongside the linter. Compare the rendered result with that target.
 
 ## Lints
 
@@ -93,6 +113,8 @@ Lowchrome looks for specific sloppy patterns. Whether a design is good, feels cu
 | `chrome-bloat` | Bars and surfaces that claim over 55% of the first desktop viewport | What deserves that space? |
 | `affordance-lie` | Elements that look clickable and small mobile tap targets | Does this act, and can someone tap it? |
 | `decor-slop` | In-flow blur, vivid gradients behind text, or emoji that open headings, list items, or buttons | What information does this decoration carry? |
+| `text-contrast` | Text under 4.5:1 contrast, or 3:1 for large text | Can the reader read it, or should it go? |
+| `transition-cover` | A `view-transition-name` on a `::before`/`::after` box, in CSS or a `before:`/`after:` utility | Name the element that holds the text |
 | `raw-text` | Pictures: commands, paths, Markdown marks or repeated lines used as interface text | What does the reader need to know here? |
 | `text-fit` | Pictures: overlapping text. gpui source: text that can wrap inside a fixed height | What happens to the longest text? |
 
@@ -119,29 +141,11 @@ For a renderer outside the browser frontend, write version 0 JSON Lines. Start w
 
 Save this as `screen.jsonl` and run `npx lowchrome --from-ir screen.jsonl`. Replaying IR requires no browser unless you also annotate URL-backed screens.
 
-## Use as a skill
-
-[The skill](skills/lowchrome/SKILL.md) tells an agent when to run lowchrome and how to fix what it finds. Add it to Claude Code, Codex, Cursor and other agents:
-
-```sh
-npx skills add centopw/Lowchrome
-```
-
-## Paste into AGENTS.md
-
-```md
-Run lowchrome on the affected screens at mobile and desktop sizes.
-Fix findings from first principles. Decide what users need to see and do first,
-which groups need boundaries, and which spacing, type, and color tokens express that hierarchy.
-Check the rendered result and rerun lowchrome. Do not silence findings with
---ignore, allow-file edits, or class shuffling just to pass.
-```
-
 ## Known limits
 
 - Pictures need macOS. SwiftUI, Rust gpui and other native source is not read; a picture still works for them.
 - The browser frontend has no login flow. Capture authenticated screens with your own producer and pass the IR to `--from-ir`.
-- The IR records contrast where it can compute it. The lints cover neither contrast compliance nor component prop surfaces.
+- The IR records contrast where it can compute it, and `text-contrast` reads that figure. Text over images, gradients and blend modes, and component prop surfaces, are not checked.
 - Svelte and Vue templates use the HTML grammar. An expression like `a<b && c>d` can look like a tag, and a dynamic class can leave a misleading literal match in the source index. Check the rendered element if a source line looks wrong.
 - Tailwind bracket checks look for literal colors and lengths. Shorthand with a literal fallback such as `bg-[--brand,#f00]` can still be flagged.
 - An empty Storybook is an error. An IR replay can only report fixed source entries for files represented by style records.

@@ -15,7 +15,7 @@ function requireFields(record, fields, kind, fail) {
 }
 
 export function parseIr(text) {
-  const ir = { version: VERSION, producer: undefined, styles: [], native: [], screens: [], nodes: [] };
+  const ir = { version: VERSION, producer: undefined, styles: [], motions: [], native: [], screens: [], nodes: [] };
   const screens = new Map();
   const nodes = new Map();
   const references = [];
@@ -46,6 +46,12 @@ export function parseIr(text) {
         form: value => STYLE_FORMS.includes(value), value: string,
       }, 'style', fail);
       ir.styles.push(record.style);
+    }
+    if (Object.hasOwn(record, 'motion')) {
+      requireFields(record.motion, {
+        file: string, line: position, column: position, selector: string, value: string,
+      }, 'motion', fail);
+      ir.motions.push(record.motion);
     }
     if (Object.hasOwn(record, 'native')) {
       requireFields(record.native, {
@@ -102,9 +108,11 @@ export function screenId(seen, base) {
   return occurrence === 1 ? base : `${base}#${occurrence}`;
 }
 
-export function serializeIr({ version, producer, styles, native = [], screens, nodes }) {
+export function serializeIr({ version, producer, styles, motions = [], native = [], screens, nodes }) {
   const lines = [JSON.stringify({ version, producer })];
-  for (const [kind, records] of [['style', styles], ['native', native], ['screen', screens], ['node', nodes]]) {
+  for (const [kind, records] of [
+    ['style', styles], ['motion', motions], ['native', native], ['screen', screens], ['node', nodes],
+  ]) {
     for (const record of records) lines.push(JSON.stringify({ [kind]: record }));
   }
   return lines.join('\n') + '\n';

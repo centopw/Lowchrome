@@ -69,11 +69,14 @@ JSON Lines. First the header, then records in any order. Absent means unknown or
 ```json
 {"version":0,"producer":"lowchrome"}
 {"style":{"file":"src/Card.tsx","line":18,"column":5,"form":"arbitrary","value":"p-[13px]"}}
+{"motion":{"file":"src/sidebar.css","line":7,"column":3,"selector":".sidebar .nav-active::before","value":"nav-active"}}
 {"screen":{"id":"/dashboard@1440x900","name":"/dashboard","url":"http://localhost:3000/dashboard","width":1440,"height":900}}
 {"node":{"screen":"/dashboard@1440x900","id":7,"parent":3,"tag":"div","box":[16,80,540,140]}}
 ```
 
 **style**: a literal written in source. `form` is `raw-color` (hex/rgb/hsl/oklch etc. literal), `arbitrary` (Tailwind bracket value) or `inline` (literal px or colour in a style attribute/object). `property` when known.
+
+**motion**: a `view-transition-name` declaration: `{file,line,column,selector,value}`, all required. `selector` is the rule's selector list as written, or the generated box (`::before`/`::after`) when a Tailwind `before:`/`after:` utility carries the name. `value` is the declared name, `none` included, so the record is a fact and the lint decides.
 
 **native**: a fact from native UI source: `{file,line,column,property,value}`, all required, `value` a string. `property` is `toolkit` (one per native file, so a run knows it met a native app), `text_size`, `rounded` (numbers), or `wrapping-text` (text of unknown length that may wrap inside a box of fixed height). Literal colours are `style` records.
 
@@ -124,7 +127,7 @@ LINTS                          // names, in the order of section 6
 unchecked(ir) -> string[]      // what the run could not see
 check(ir) -> Diagnostic[]      // pure, sorted by lint order then key
 // src/static/index.js
-readSource(root) -> Promise<{styles, elements}>
+readSource(root) -> Promise<{styles, motions, elements}>
    // elements: {file,line,column,tag,class?,text?}: literal class and text only; not part of the IR
 // src/runtime/index.js
 readScreens({urls, viewports:[{width,height}], elements}) -> Promise<{screens, nodes}>
@@ -163,11 +166,13 @@ Shared notions (`src/lint/`, one helper file):
 | `card-ception` | a chain of more than 2 nested surfaces. One finding per deepest chain, notes list each depth with tag, class and size | pills and badges (no element children), buttons, inputs |
 | `token-leak` | (source) literals of any `form`, grouped per file; (screen) more than 4 radii, 3 shadows or 5 font sizes. A radius >= half the shorter side counts as the single value `full` | custom property definitions, values that go through `var()` or `theme()` |
 | `cta-fight` | more than 1 high-emphasis button within one viewport height of page. High emphasis: enabled button, or link drawn as one (padding + background), with an opaque fill that is saturated or has contrast >= 3 with its backdrop | `selected` nodes, tabs, switches, checkboxes, radios |
-| `alignment-drift` | siblings stacked in a column or placed in a row that share no edge or centre line (within 0.5px) and whose nearest edges differ by 1 to 5px. When both siblings are unsurfaced their boxes are invisible, so compare the edges of their content (box less border and padding) instead of their boxes | inline nodes, absolute or fixed nodes, rows with `alignItems: baseline`, table internals |
+| `alignment-drift` | siblings stacked in a column or placed in a row that share no edge or centre line (within 0.5px) and whose nearest edges differ by 1 to 5px. When both siblings are unsurfaced their boxes are invisible, so compare the edges of their content (box less border and padding) instead of their boxes | inline nodes, absolute or fixed nodes, rows with `alignItems: baseline`, table internals, and 1px of content drift when the outer boxes are flush and both centres agree: that is one sibling's own border or padding, not a nudge |
 | `hierarchy-flat` | largest heading (or largest text if no heading) / body size < 1.25, body being the size with most characters; or > 40% of visible characters at weight >= 600. Needs >= 80 characters on screen | short screens |
 | `chrome-bloat` | desktop only, first viewport: over 55% of it is chrome. Rasterise in 8px cells: chrome is any cell in a navigation, banner, complementary or contentinfo landmark, or in a surface and not covered by content. Content is text boxes, images, svg, canvas, video and controls outside those landmarks | plain whitespace: it is how we want groups separated |
 | `affordance-lie` | non-interactive topmost node with `cursor: pointer`, or `hover` on a node with a fill or border, and no interactive ancestor or descendant and not a label; on mobile, interactive targets under 44x44 (one finding per screen) | links inside a run of text, disabled controls, controls whose label is large enough |
 | `decor-slop` | `backdropFilter` blur on a node that is not fixed, sticky or a dialog; a gradient with two saturated stops at least 30 degrees of hue apart on a node holding text; an emoji opening a heading, list item or button | gradients on images or empty decoration; plain digits, `#`, `*`, (c), (r), (tm) |
+| `text-contrast` | a text node whose recorded `contrast` is under 4.5:1, or under 3:1 for large text (>= 24px, or >= 18.66px at weight >= 700). One finding per floor and screen, with the worst 7 listed | disabled controls, gradient text (`backgroundClip: text`), and text whose backdrop is an image or gradient, which the capture leaves unmeasured |
+| `transition-cover` | (source) a `view-transition-name` whose selector targets a `::before` or `::after` box, as CSS or a `before:`/`after:` utility, and whose value is not `none`, `auto` or `match-element`. During a view transition the named box paints as its own layer above the root snapshot and covers the text it belongs to | names on the element that holds the text, and the `::view-transition-*` pseudo-elements |
 | `raw-text` | (picture) lines with a shell command, absolute path, language tag or Markdown marks; 3 or more neighbours with the same text of 12 characters or more | short repeated states such as "In progress"; `~` paths; text outside `--area` |
 | `text-fit` | (picture) two lines whose boxes overlap by 20% or more; (gpui source) a template or a name-like value in a box of fixed height that neither truncates, scrolls nor keeps its own width | text whose length is known from the source |
 
@@ -183,6 +188,8 @@ On a picture `alignment-drift` reports a single line 2 to 5 points off a left ed
 - chrome-bloat: "What did the user come here to see? Give it the space: cut or merge bars, panels and padding."
 - affordance-lie: "Does it act? Then make it a real button or link, big enough to tap. If not, stop it looking like one."
 - decor-slop: "What does this decoration tell the user? If nothing, remove it; if something, say it with words, an icon or a token."
+- text-contrast: "Is this text meant to be read? If yes, raise the colour to the floor or make the text larger and bolder; if not, remove it."
+- transition-cover: "Name the element that holds the text, then hide the old copy with ::view-transition-old(name) { display: none; }."
 - raw-text: "What does the reader need to know here? Say that in plain words; keep commands, paths and marks for a detail view."
 - text-fit: "What happens to the longest text? Let the row grow, or keep the text on one line and cut it with an ellipsis."
 

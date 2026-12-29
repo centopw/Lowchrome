@@ -4,6 +4,8 @@ import { describe, screenFinding } from './shared.js';
 export const ALIGN_TOLERANCE = 0.5;
 export const MIN_DRIFT = 1;
 export const MAX_DRIFT = 5;
+// A 1px border or padding of one sibling does not visibly offset its text, but a 2px inset does.
+export const MIN_CONTENT_DRIFT = 2;
 
 const tableInternals = new Set(['caption', 'col', 'colgroup', 'tbody', 'td', 'tfoot', 'th', 'thead', 'tr']);
 const eligible = node => !/^(inline(?:[- ]|$)|table-)/.test(node.display ?? '')
@@ -46,6 +48,8 @@ function drift(first, second, container, surface) {
     const sameOuterSpan = compareContent && Math.abs(firstBox[0] - secondBox[0]) <= ALIGN_TOLERANCE
       && Math.abs(firstBox[1] - secondBox[1]) <= ALIGN_TOLERANCE;
     if (centerDelta <= ALIGN_TOLERANCE && !sameOuterSpan) continue;
+    // Flush boxes with agreed centres differ only by the hairline chrome of one sibling, which the eye reads as aligned.
+    if (sameOuterSpan && centerDelta <= ALIGN_TOLERANCE && nearest < MIN_CONTENT_DRIFT) continue;
     return { direction: axis === 0 ? 'horizontal' : 'vertical', distance: nearest };
   }
   return null;

@@ -7,6 +7,20 @@ const colorUtility = /^!?(?:accent|bg|border(?:-[xysetrbl])?|caret|decoration|di
 const lengthUnit = /^(?:px|cm|mm|q|in|pc|pt|r?(?:em|ex|ch|cap|ic|lh)|[sld]?v(?:w|h|i|b|min|max)|cq(?:w|h|i|b|min|max))$/i;
 const pixelProperty = /(?:^|-)(?:width|height|size|gap|basis|radius)$|^(?:padding|margin|inset|scroll-padding|scroll-margin)(?:-|$)|^(?:top|right|bottom|left|outline-offset|letter-spacing|word-spacing|text-indent|text-underline-offset|text-decoration-thickness|offset-distance|perspective)$/i;
 const unitlessProperty = new Set(['border-image-width', 'line-height', 'stroke-width']);
+const motionProperty = /^view-transition-name$/i;
+// The selector list of the rule holding a declaration, so a linter knows which box a value lands on.
+const ruleSelector = declaration => {
+  const rule = declaration.parent?.parent;
+  return rule?.type === 'rule_set' ? rule.firstNamedChild?.text : undefined;
+};
+// Tailwind arbitrary variants name a generated box: `before:[view-transition-name:nav]`.
+const motionClass = token => {
+  const value = /\[view-transition-name:([^\]]+)\]/i.exec(token)?.[1];
+  if (!value) return;
+  const box = /(?:^|:)before:|\[&+:{1,2}before\]:/i.test(token) ? '::before'
+    : /(?:^|:)after:|\[&+:{1,2}after\]:/i.test(token) ? '::after' : undefined;
+  return box && { box, value };
+};
 const presentationColors = new Set(['color', 'fill', 'stroke', 'stop-color', 'flood-color', 'lighting-color']);
 const kebabCase = name => name.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`);
 
@@ -56,6 +70,11 @@ export function readCss(context, source, offset, inline = false) {
         continue;
       }
       const property = first.text;
+      if (!inline && motionProperty.test(property)) {
+        const selector = ruleSelector(node);
+        const value = node.namedChildren.slice(1).map(child => child.text).join(' ').trim();
+        if (selector && value) context.motion(base + first.startIndex, selector, value);
+      }
       for (const value of node.namedChildren.slice(1)) {
         readValue(value, literal => {
           context.style(base + literal.startIndex, form, literal.text, property);
@@ -154,6 +173,8 @@ export function readClasses(context, source, offset, openStart = false, openEnd 
     if ((openStart && match.index === 0) || (openEnd && match.index + token.length === source.length)) {
       continue;
     }
+    const motion = motionClass(token);
+    if (motion) context.motion(offset + match.index, motion.box, motion.value);
     const leaked = arbitraryParts(token).find(part => hasArbitraryLiteral(context, part));
     if (leaked) {
       const property = leaked.property ? /^([a-z-]+):/i.exec(leaked.value)?.[1] : undefined;

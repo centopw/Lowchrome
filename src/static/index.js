@@ -70,9 +70,10 @@ export async function readSource(root) {
   const files = (await sourceFiles(root)).sort();
   const styles = [];
   const elements = [];
+  const motions = [];
   const checkedFiles = [];
   const native = [];
-  if (!files.length) return { styles, elements, checkedFiles, native };
+  if (!files.length) return { styles, elements, motions, checkedFiles, native };
   wasm ??= Parser.init().then(async () => new Map(await Promise.all(
     Object.entries(grammarFiles).map(async ([name, path]) => [name, await Language.load(path)]),
   )));
@@ -111,6 +112,9 @@ export async function readSource(root) {
             ...location(offset), form, value, ...(property && { property }),
           });
         },
+        motion(offset, selector, value) {
+          motions.push({ ...location(offset), selector, value });
+        },
         native(offset, property, value) {
           native.push({ ...location(offset), property, value });
         },
@@ -133,5 +137,5 @@ export async function readSource(root) {
     parser.delete();
   }
   native.sort((a, b) => files.indexOf(a.file) - files.indexOf(b.file) || a.line - b.line || a.column - b.column);
-  return { styles, elements, checkedFiles, native };
+  return { styles, elements, motions, checkedFiles, native };
 }
